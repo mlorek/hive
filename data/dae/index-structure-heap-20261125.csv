@@ -1,0 +1,10 @@
+structure,page_kb,mode,batch,min_heap_mb
+btree,8,eager,100,512
+btree,8,ondemand,100,64
+btree,128,eager,100,512
+btree,128,ondemand,100,128
+btree,1024,eager,100,512
+btree,1024,ondemand,100,128
+directory,0,eager,100,256
+directory,0,ondemand,100,128
+tabular,0,eager,100,256

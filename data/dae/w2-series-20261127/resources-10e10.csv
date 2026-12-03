@@ -1,0 +1,16 @@
+step,started,elapsed_min,vcore_hours,memory_gb_hours,yarn_final_status
+"archive generation, 24 sessions",2026-11-27 21:40,91.1,70.6,282.4,SUCCEEDED
+Iceberg copy and policy,2026-11-27 23:17,22.0,17.2,68.8,SUCCEEDED
+"index build, first attempt (failed)",2026-11-27 23:39,94.1,36.9,289.0,SUCCEEDED
+"index build, 240 shards",2026-11-28 01:16,90.2,35.5,278.3,SUCCEEDED
+row count and ACID copy,2026-11-28 02:46,0.4,0.2,0.9,SUCCEEDED
+row count and ACID copy,2026-11-28 02:46,14.8,11.5,46.2,SUCCEEDED
+ERASE x5 and residue check (full scan),2026-11-28 03:01,17.5,12.3,48.3,SUCCEEDED
+Iceberg erasure 1,2026-11-28 03:18,265.0,210.4,841.5,SUCCEEDED
+Iceberg erasure 2,2026-11-28 07:43,253.1,200.8,803.3,SUCCEEDED
+Iceberg erasure 3,2026-11-28 11:56,266.0,210.9,843.8,SUCCEEDED
+Iceberg residue check (full scan),2026-11-28 16:22,15.6,11.8,47.4,SUCCEEDED
+ACID update 1,2026-11-28 16:38,15.9,12.6,50.6,SUCCEEDED
+ACID major compaction,2026-11-28 16:54,17.0,49.2,49.4,SUCCEEDED
+ACID updates 2-5,2026-11-28 17:11,61.1,48.8,195.3,SUCCEEDED
+ACID residue check (full scan),2026-11-28 18:12,15.4,12.3,49.0,SUCCEEDED

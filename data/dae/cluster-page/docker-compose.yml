@@ -1,0 +1,339 @@
+# Multi-node Hive 4 + Hadoop 3.4.1 + Tez 0.10.5 sketch.
+#
+# Three worker nodes (DN + NM co-located, 16 GB each) plus dedicated
+# NameNode, ResourceManager, HiveServer2, and Postgres metastore.
+# The Hadoop and Hive binaries live on the host at the same paths
+# the local-mode deployment already uses, bind-mounted into each
+# container; no custom image is built.
+#
+# Bring-up order is handled by depends_on + a one-shot `init`
+# container that formats the NameNode (if empty), bootstraps HDFS
+# directories, uploads tez.tar.gz, and runs schematool against
+# Postgres.
+#
+# Network: every service is on the `hadoop-net` bridge and reachable
+# by service name (namenode, worker1, hs2, postgres, ...). hive-site
+# and the four Hadoop site XMLs are bind-mounted from conf/ so an
+# edit-and-restart loop touches no images.
+
+name: hive4-dae-cpu-page
+
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: hive-page-postgres
+    hostname: postgres
+    environment:
+      POSTGRES_USER: hive4
+      POSTGRES_PASSWORD: hive4
+      POSTGRES_DB: hive4
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    networks: [hadoop-net]
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "hive4", "-d", "hive4"]
+      interval: 5s
+      retries: 20
+
+  # One-shot: run schematool initSchema against the fresh PG. Idempotent
+  # (schematool refuses if a version row already exists, which is the
+  # marker we want — exit 0 the second time around is fine).
+  schema-init:
+    image: debian:13-slim
+    container_name: hive-page-schema-init
+    working_dir: /opt/hive
+    volumes:
+      - ${JDK21_HOME:?set JDK21_HOME to a JDK 21 home}:/opt/java/openjdk:ro
+      - ${HADOOP_DIST:?set HADOOP_DIST to an unpacked hadoop-3.4.1}:/opt/hadoop:ro
+      - ${HIVE_DIST:?set HIVE_DIST to the unpacked HiveDAE distribution}:/opt/hive:ro
+      - ./conf/hadoop:/opt/hadoop/etc/hadoop:ro
+      - ./conf/hive:/opt/hive/conf:ro
+    environment:
+      JAVA_HOME: /opt/java/openjdk
+      HADOOP_HOME: /opt/hadoop
+      HIVE_HOME: /opt/hive
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+      HIVE_PID_DIR: /tmp/hive-pid
+    networks: [hadoop-net]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command:
+      - /bin/sh
+      - -c
+      - >
+        if /opt/hive/bin/schematool -dbType postgres -info >/dev/null 2>&1; then
+          echo "schema-init: schema already present"; exit 0;
+        fi;
+        /opt/hive/bin/schematool -dbType postgres -initSchema
+
+  namenode:
+    image: debian:13-slim
+    container_name: hive-page-namenode
+    hostname: namenode
+    working_dir: /opt/hadoop
+    volumes:
+      - ${HADOOP_DIST:?set HADOOP_DIST to an unpacked hadoop-3.4.1}:/opt/hadoop:ro
+      - ${JDK21_HOME:?set JDK21_HOME to a JDK 21 home}:/opt/java/openjdk:ro
+      - ./conf/hadoop:/opt/hadoop/etc/hadoop:ro
+      - nn-data:/var/hadoop/nn
+      - nn-logs:/var/hadoop/logs
+    environment:
+      JAVA_HOME: /opt/java/openjdk
+      HADOOP_HOME: /opt/hadoop
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+      HADOOP_LOG_DIR: /var/hadoop/logs
+    networks: [hadoop-net]
+    ports:
+      - "29870:9870"    # NN web UI (host:container)
+      - "29000:9000"    # NN RPC (host:container)
+    mem_limit: 4g
+    command: ["/opt/hadoop/bin/hdfs", "namenode"]
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+  resourcemanager:
+    image: debian:13-slim
+    container_name: hive-page-resourcemanager
+    hostname: resourcemanager
+    working_dir: /opt/hadoop
+    volumes:
+      - ${HADOOP_DIST:?set HADOOP_DIST to an unpacked hadoop-3.4.1}:/opt/hadoop:ro
+      - ${JDK21_HOME:?set JDK21_HOME to a JDK 21 home}:/opt/java/openjdk:ro
+      - ./conf/hadoop:/opt/hadoop/etc/hadoop:ro
+      - rm-logs:/var/hadoop/logs
+    environment:
+      JAVA_HOME: /opt/java/openjdk
+      HADOOP_HOME: /opt/hadoop
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+      HADOOP_LOG_DIR: /var/hadoop/logs
+    networks: [hadoop-net]
+    ports:
+      - "28088:8088"
+    mem_limit: 4g
+    command: ["/opt/hadoop/bin/yarn", "resourcemanager"]
+    depends_on:
+      namenode:
+        condition: service_started
+
+  # Four colocated worker containers. Each runs DataNode (forked,
+  # daemonised) and NodeManager (foreground, PID 1). Real Hadoop
+  # deployments do this so YARN's scheduler can use HDFS block locality
+  # — the NM running on the same host as the DN holding a block is
+  # preferred for that block's map tasks.
+  #
+  # Lifecycle: docker tracks NM (PID 1); the DN is the NM's sibling and
+  # is cgroup-killed when the container stops. If the DN dies silently
+  # the NM keeps the container up — fine for dev, not production. For
+  # production, wrap with tini/s6 to supervise both.
+  #
+  # Memory: 16 GB per worker. DN heap ~1 GB + NM heap ~1 GB + YARN task
+  # budget 14 GB (yarn.nodemanager.resource.memory-mb=14336).
+
+  worker1: &worker
+    image: debian:13-slim
+    container_name: hive-page-worker1
+    hostname: worker1
+    working_dir: /opt/hadoop
+    volumes:
+      - ${JDK21_HOME:?set JDK21_HOME to a JDK 21 home}:/opt/java/openjdk:ro
+      - ${HADOOP_DIST:?set HADOOP_DIST to an unpacked hadoop-3.4.1}:/opt/hadoop:ro
+      - ./conf/hadoop:/opt/hadoop/etc/hadoop:ro
+      - w1-dn-data:/var/hadoop/dn
+      - w1-nm-local:/var/hadoop/nm-local
+      - w1-logs:/var/hadoop/logs
+    environment:
+      JAVA_HOME: /opt/java/openjdk
+      HADOOP_HOME: /opt/hadoop
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+      HADOOP_LOG_DIR: /var/hadoop/logs
+      # Default pidfile path is under $HADOOP_HOME (bind-mounted ro);
+      # redirect to a writable spot.
+      HADOOP_PID_DIR: /tmp/hadoop-pid
+    # GPU passthrough (runtime: nvidia + NVIDIA_* env + conf-gpu) lives
+    # in docker-compose.gpu.yml so this base file runs on a host with no
+    # NVIDIA Container Toolkit. Enable the GPU path with:
+    #   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
+    networks: [hadoop-net]
+    mem_limit: 16g
+    command:
+      - /bin/sh
+      - -c
+      - |
+        mkdir -p /tmp/hadoop-pid
+        /opt/hadoop/bin/hdfs --daemon start datanode
+        exec /opt/hadoop/bin/yarn nodemanager
+    depends_on:
+      namenode:
+        condition: service_started
+      resourcemanager:
+        condition: service_started
+
+  worker2:
+    <<: *worker
+    container_name: hive-page-worker2
+    hostname: worker2
+    volumes:
+      - ${JDK21_HOME:?set JDK21_HOME to a JDK 21 home}:/opt/java/openjdk:ro
+      - ${HADOOP_DIST:?set HADOOP_DIST to an unpacked hadoop-3.4.1}:/opt/hadoop:ro
+      - ./conf/hadoop:/opt/hadoop/etc/hadoop:ro
+      - w2-dn-data:/var/hadoop/dn
+      - w2-nm-local:/var/hadoop/nm-local
+      - w2-logs:/var/hadoop/logs
+
+  worker3:
+    <<: *worker
+    container_name: hive-page-worker3
+    hostname: worker3
+    volumes:
+      - ${JDK21_HOME:?set JDK21_HOME to a JDK 21 home}:/opt/java/openjdk:ro
+      - ${HADOOP_DIST:?set HADOOP_DIST to an unpacked hadoop-3.4.1}:/opt/hadoop:ro
+      - ./conf/hadoop:/opt/hadoop/etc/hadoop:ro
+      - w3-dn-data:/var/hadoop/dn
+      - w3-nm-local:/var/hadoop/nm-local
+      - w3-logs:/var/hadoop/logs
+
+  worker4:
+    <<: *worker
+    container_name: hive-page-worker4
+    hostname: worker4
+    volumes:
+      - ${JDK21_HOME:?set JDK21_HOME to a JDK 21 home}:/opt/java/openjdk:ro
+      - ${HADOOP_DIST:?set HADOOP_DIST to an unpacked hadoop-3.4.1}:/opt/hadoop:ro
+      - ./conf/hadoop:/opt/hadoop/etc/hadoop:ro
+      - w4-dn-data:/var/hadoop/dn
+      - w4-nm-local:/var/hadoop/nm-local
+      - w4-logs:/var/hadoop/logs
+
+  hs2:
+    image: debian:13-slim
+    container_name: hive-page-hs2
+    hostname: hs2
+    working_dir: /opt/hive
+    volumes:
+      - ${HADOOP_DIST:?set HADOOP_DIST to an unpacked hadoop-3.4.1}:/opt/hadoop:ro
+      - ${JDK21_HOME:?set JDK21_HOME to a JDK 21 home}:/opt/java/openjdk:ro
+      - ${HIVE_DIST:?set HIVE_DIST to the unpacked HiveDAE distribution}:/opt/hive:ro
+      - ./conf/hadoop:/opt/hadoop/etc/hadoop:ro
+      - ./conf/hive:/opt/hive/conf:ro
+      - ${POLICIES_DIR:?set POLICIES_DIR to a host directory for policy files and the UDF jar}:/policies:ro
+      - hs2-logs:/var/hive/logs
+    environment:
+      JAVA_HOME: /opt/java/openjdk
+      HADOOP_HOME: /opt/hadoop
+      HIVE_HOME: /opt/hive
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+      HADOOP_CLIENT_OPTS: "-Xmx2g -XX:+UseG1GC --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.io=ALL-UNNAMED --add-opens java.base/java.nio=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/sun.nio.ch=ALL-UNNAMED -Xlog:exceptions=info:file=/var/hive/logs/exceptions.log:tags,time,level"
+      # HS2 startup writes a pidfile next to hive-site.xml; that dir is
+      # bind-mounted read-only, so redirect the pidfile to a writable spot.
+      HIVE_PID_DIR: /tmp/hive-pid
+    networks: [hadoop-net]
+    ports:
+      - "30000:10000"   # JDBC (host:container)
+      - "30002:10002"   # HS2 web UI
+    mem_limit: 4g
+    command: ["/opt/hive/bin/hiveserver2"]
+    depends_on:
+      namenode:
+        condition: service_started
+      resourcemanager:
+        condition: service_started
+      bootstrap:
+        condition: service_completed_successfully
+      schema-init:
+        condition: service_completed_successfully
+
+  # One-shot bootstrap: format NN if empty, bring HDFS up, create the
+  # warehouse + scratch + tez dirs, upload the Tez framework tarball,
+  # and initialise the metastore schema in Postgres. Idempotent.
+  init:
+    image: debian:13-slim
+    container_name: hive-page-init
+    working_dir: /opt/hadoop
+    volumes:
+      - ${JDK21_HOME:?set JDK21_HOME to a JDK 21 home}:/opt/java/openjdk:ro
+      - ${HADOOP_DIST:?set HADOOP_DIST to an unpacked hadoop-3.4.1}:/opt/hadoop:ro
+      - ./conf/hadoop:/opt/hadoop/etc/hadoop:ro
+      - ./init.sh:/init.sh:ro
+      - nn-data:/var/hadoop/nn
+      - nn-logs:/var/hadoop/logs
+    environment:
+      JAVA_HOME: /opt/java/openjdk
+      HADOOP_HOME: /opt/hadoop
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+      HADOOP_LOG_DIR: /var/hadoop/logs
+    networks: [hadoop-net]
+    command: ["/bin/sh", "/init.sh"]
+    restart: "no"
+
+  bootstrap:
+    image: debian:13-slim
+    container_name: hive-page-bootstrap
+    working_dir: /opt/hadoop
+    volumes:
+      - ${JDK21_HOME:?set JDK21_HOME to a JDK 21 home}:/opt/java/openjdk:ro
+      - ${HADOOP_DIST:?set HADOOP_DIST to an unpacked hadoop-3.4.1}:/opt/hadoop:ro
+      - ${TEZ_DIST:?set TEZ_DIST to an unpacked apache-tez-0.10.5-bin}/share/tez.tar.gz:/opt/tez/tez.tar.gz:ro
+      - ./conf/hadoop:/opt/hadoop/etc/hadoop:ro
+      - ./bootstrap.sh:/bootstrap.sh:ro
+    environment:
+      JAVA_HOME: /opt/java/openjdk
+      HADOOP_HOME: /opt/hadoop
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+    networks: [hadoop-net]
+    command: ["/bin/sh", "/bootstrap.sh"]
+    restart: "no"
+    depends_on:
+      namenode:
+        condition: service_started
+
+  # On-demand benchmark (compose profile "bench"; not started by `up`).
+  # Builds a b-tree index on HDFS, reads it back eager vs paged, and reports
+  # the bytes HDFS actually transferred (FileSystem.Statistics delta) so a
+  # page read can be told apart from a whole-block read. Run after the
+  # cluster is healthy with:
+  #   docker compose --profile bench run --rm page-bench
+  page-bench:
+    image: debian:13-slim
+    container_name: hive-page-bench
+    profiles: ["bench"]
+    working_dir: /bench
+    volumes:
+      - ${JDK21_HOME:?set JDK21_HOME to a JDK 21 home}:/opt/java/openjdk:ro
+      - ${HADOOP_DIST:?set HADOOP_DIST to an unpacked hadoop-3.4.1}:/opt/hadoop:ro
+      - ${HIVE_DIST:?set HIVE_DIST to the unpacked HiveDAE distribution}:/opt/hive:ro
+      - ./conf/hadoop:/opt/hadoop/etc/hadoop:ro
+      - ..:/bench:ro
+    environment:
+      JAVA_HOME: /opt/java/openjdk
+      HADOOP_HOME: /opt/hadoop
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+    networks: [hadoop-net]
+    command: ["/bin/sh", "/bench/index-structure-bench.sh"]
+
+networks:
+  hadoop-net:
+    driver: bridge
+
+volumes:
+  pg-data:
+  nn-data:
+  nn-logs:
+  rm-logs:
+  w1-dn-data:
+  w2-dn-data:
+  w3-dn-data:
+  w4-dn-data:
+  w1-nm-local:
+  w2-nm-local:
+  w3-nm-local:
+  w4-nm-local:
+  w1-logs:
+  w2-logs:
+  w3-logs:
+  w4-logs:
+  hs2-logs:

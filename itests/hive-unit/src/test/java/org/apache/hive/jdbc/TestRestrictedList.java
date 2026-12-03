@@ -72,6 +72,9 @@ public class TestRestrictedList {
     // Add the parameter here if it cannot change at runtime
     addToExpectedRestrictedMap("hive.conf.restricted.list");
     addToExpectedRestrictedMap("hive.security.authenticator.manager");
+    addToExpectedRestrictedMap("anon.policy.enforce.privileges");
+    addToExpectedRestrictedMap("anon.policy.enforce.duty.separation");
+    addToExpectedRestrictedMap("anon.policy.grant.admin.users");
     addToExpectedRestrictedMap("hive.security.authorization.manager");
     addToExpectedRestrictedMap("hive.security.metastore.authorization.manager");
     addToExpectedRestrictedMap("hive.security.metastore.authenticator.manager");

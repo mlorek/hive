@@ -3106,7 +3106,7 @@ public class TableStoreImpl extends RawStoreBundle implements TableStore {
     return keys;
   }
 
-  private static StorageDescriptor convertToStorageDescriptor(
+  public static StorageDescriptor convertToStorageDescriptor(
       MStorageDescriptor msd, boolean noFS, boolean isAcidTable, Configuration conf) throws MetaException {
     if (msd == null) {
       return null;
@@ -3202,7 +3202,7 @@ public class TableStoreImpl extends RawStoreBundle implements TableStore {
    * @param sd the storage descriptor to wrap in a db-backed object
    * @return the storage descriptor db-backed object
    */
-  private static MStorageDescriptor convertToMStorageDescriptor(StorageDescriptor sd)
+  public static MStorageDescriptor convertToMStorageDescriptor(StorageDescriptor sd)
       throws MetaException {
     if (sd == null) {
       return null;

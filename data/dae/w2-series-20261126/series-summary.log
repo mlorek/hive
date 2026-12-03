@@ -1,0 +1,36 @@
+2026-11-26T20:29:44 ######## ROWS=1000000 FILES=10 NSUBJ=5
+2026-11-26T20:30:40    index build: 13 s
+2026-11-26T20:30:51    arch rows: 1000000  files: 10
+2026-11-26T20:30:51 -- building managed ACID transactional copy from the external archive ...
+2026-11-26T20:34:16 ============ RESULTS (PROTOBUF, indexed, ROWS=1000000, FILES=10, NSUBJ=5, REPS=5) ============
+2026-11-26T20:34:16   ERASE (index prune)    5497 (3810..11486)      yes   in-place swap, du=47983759  pii_left=0
+2026-11-26T20:34:16   ICEBERG(ORC) full-scan 15248 (13761..18213)     no   47977410 -> 95950197 -> 47972787  pii_left=0
+2026-11-26T20:34:16   ACID update (mor)      1542 (1081..10186)       no   48949172 -> 48971599   pii_left=0
+2026-11-26T20:34:16   ACID +major compact    25809                    no   48971599 -> 96960292   compaction=24267ms (ready for cleaning)
+2026-11-26T20:34:16   (ERASE prunes via the §5 index; Iceberg + ACID full-scan via proto_uid. 'ACID update (mor)' = the fast merge-on-read mark (PII still in base); 'ACID +major compact' = 
+2026-11-26T20:34:39 ######## ROWS=10000000 FILES=10 NSUBJ=5
+2026-11-26T20:36:07    index build: 24 s
+2026-11-26T20:36:17    arch rows: 10000000  files: 10
+2026-11-26T20:36:17 -- building managed ACID transactional copy from the external archive ...
+2026-11-26T20:41:48 ============ RESULTS (PROTOBUF, indexed, ROWS=10000000, FILES=10, NSUBJ=5, REPS=5) ============
+2026-11-26T20:41:48   ERASE (index prune)    7642 (6911..13692)      yes   in-place swap, du=466481006  pii_left=0
+2026-11-26T20:41:48   ICEBERG(ORC) full-scan 34504 (30921..39077)     no   466463747 -> 932934890 -> 466471143  pii_left=0
+2026-11-26T20:41:48   ACID update (mor)      6076 (3496..12179)       no   477765383 -> 477787493   pii_left=0
+2026-11-26T20:41:48   ACID +major compact    30312                    no   477787493 -> 944317116   compaction=24236ms (ready for cleaning)
+2026-11-26T20:41:48   (ERASE prunes via the §5 index; Iceberg + ACID full-scan via proto_uid. 'ACID update (mor)' = the fast merge-on-read mark (PII still in base); 'ACID +major compact' = 
+2026-11-26T20:42:11 ######## ROWS=100000000 FILES=20 NSUBJ=10
+2026-11-26T20:47:19    index build: 83 s
+2026-11-26T20:47:30    arch rows: 100000000  files: 20
+2026-11-26T20:47:30 -- building managed ACID transactional copy from the external archive ...
+2026-11-26T21:05:34 ============ RESULTS (PROTOBUF, indexed, ROWS=100000000, FILES=20, NSUBJ=10, REPS=5) ============
+2026-11-26T21:05:34   ERASE (index prune)    17694 (17444..22571)    yes   in-place swap, du=4537316962  pii_left=0
+2026-11-26T21:05:34   ICEBERG(ORC) full-scan 155521 (153729..156340)     no   4537271335 -> 9074552463 -> 4537281128  pii_left=0
+2026-11-26T21:05:34   ACID update (mor)      13490 (13308..21914)     no   4640466113 -> 4640510498   pii_left=0
+2026-11-26T21:05:34   ACID +major compact    44157                    no   4640510498 -> 9178448038   compaction=30667ms (ready for cleaning)
+2026-11-26T21:05:34   (ERASE prunes via the §5 index; Iceberg + ACID full-scan via proto_uid. 'ACID update (mor)' = the fast merge-on-read mark (PII still in base); 'ACID +major compact' = 
+2026-11-26T21:05:57 ######## ROWS=1000000000 Iceberg only, on the kept archive
+2026-11-26T21:06:14    arch rows: 1000000000  files: 200
+2026-11-27T00:01:47 ============ RESULTS (PROTOBUF, indexed, ROWS=1000000000, FILES=200, NSUBJ=10, REPS=5) ============
+2026-11-27T00:01:47   ERASE (index prune)    ?                       yes   in-place swap, du=44312648838  pii_left=
+2026-11-27T00:01:47   ICEBERG(ORC) full-scan 2057587 (1973546..2277666)     no   44312583007 -> 44792048468 -> 44312582380  pii_left=0
+2026-11-27T00:01:47   (ERASE prunes via the §5 index; Iceberg + ACID full-scan via proto_uid. 'ACID update (mor)' = the fast merge-on-read mark (PII still in base); 'ACID +major compact' = 

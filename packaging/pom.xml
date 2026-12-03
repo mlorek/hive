@@ -429,6 +429,22 @@
       <artifactId>hive-hcatalog-core</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <!-- HiveDAE runs HS2 with an embedded metastore and uses bin/schematool, both of which need
+         hive-standalone-metastore-server and its DataNucleus/JDO/HikariCP runtime in lib/.
+         beeline used to pull these in transitively until HIVE-29869 slimmed it down. -->
+    <dependency>
+      <groupId>org.apache.hive</groupId>
+      <artifactId>hive-standalone-metastore-server</artifactId>
+      <version>${standalone-metastore.version}</version>
+    </dependency>
+    <!-- lib/ ships the unshaded jackson-databind, but jackson-annotations reached packaging only
+         through hive-hcatalog-core, which the assembly excludes together with its transitives.
+         Without it the older jackson-annotations on the Hadoop classpath is picked up and
+         ObjectMapper fails to initialise (NoClassDefFoundError: JsonSerializeAs), e.g. for Avro. -->
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-annotations</artifactId>
+    </dependency>
     <dependency>
       <groupId>org.apache.hive.hcatalog</groupId>
       <artifactId>hive-hcatalog-pig-adapter</artifactId>

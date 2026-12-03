@@ -2072,4 +2072,306 @@ interface ThriftHiveMetastoreIf extends \FacebookServiceIf
      * @throws \metastore\MetaException
      */
     public function get_replayed_txns_for_policy(?string $policyName): ?ReplayedTxnsForPolicyResult;
+    /**
+     * @param \metastore\ErasurePolicy $erasurePolicy
+     * @throws \metastore\AlreadyExistsException
+     * @throws \metastore\InvalidObjectException
+     * @throws \metastore\MetaException
+     */
+    public function create_erasure_policy(?ErasurePolicy $erasurePolicy): void;
+    /**
+     * @param string $policyName
+     * @param bool $ifExists
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function drop_erasure_policy(?string $policyName, ?bool $ifExists): void;
+    /**
+     * @param string $indexName
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function drop_anon_index(?string $indexName): void;
+    /**
+     * @param string $policyName
+     * @return \metastore\ErasurePolicy
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function get_erasure_policy(?string $policyName): ?ErasurePolicy;
+    /**
+     * @param \metastore\Index $new_index
+     * @param \metastore\Table $index_table
+     * @throws \metastore\InvalidObjectException
+     * @throws \metastore\AlreadyExistsException
+     * @throws \metastore\MetaException
+     */
+    public function add_index(?Index $new_index, ?Table $index_table): void;
+    /**
+     * @param string $db_name
+     * @param string $tbl_name
+     * @param string $index_name
+     * @return \metastore\Index
+     * @throws \metastore\MetaException
+     * @throws \metastore\NoSuchObjectException
+     */
+    public function get_index_by_name(?string $db_name, ?string $tbl_name, ?string $index_name): ?Index;
+    /**
+     * @param string $db_name
+     * @param string $tbl_name
+     * @param string $index_name
+     * @param bool $deleteData
+     * @param bool $ifExists
+     * @return bool
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function drop_index_by_name(?string $db_name, ?string $tbl_name, ?string $index_name, ?bool $deleteData, ?bool $ifExists): ?bool;
+    /**
+     * @param string $db_name
+     * @param string $tbl_name
+     * @param int $max_indexes
+     * @return \metastore\Index[]
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function get_indexes(?string $db_name, ?string $tbl_name, ?int $max_indexes): ?array;
+    /**
+     * @return \metastore\PolicyInfo[]
+     * @throws \metastore\MetaException
+     */
+    public function get_all_erasure_policies(): ?array;
+    /**
+     * @param \metastore\ErasurePolicyVersion $version
+     * @return \metastore\ErasurePolicyVersion
+     * @throws \metastore\AlreadyExistsException
+     * @throws \metastore\InvalidObjectException
+     * @throws \metastore\MetaException
+     */
+    public function add_erasure_policy_version(?ErasurePolicyVersion $version): ?ErasurePolicyVersion;
+    /**
+     * @param string $policyName
+     * @param string $versionLabel
+     * @return \metastore\ErasurePolicyVersion
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function get_erasure_policy_version(?string $policyName, ?string $versionLabel): ?ErasurePolicyVersion;
+    /**
+     * @param string $policyName
+     * @return \metastore\ErasurePolicyVersion[]
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function list_erasure_policy_versions(?string $policyName): ?array;
+    /**
+     * @param int $versionId
+     * @param int $newStatus
+     * @param string $principal
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\InvalidObjectException
+     * @throws \metastore\MetaException
+     */
+    public function update_erasure_policy_version_status(?int $versionId, ?int $newStatus, ?string $principal): void;
+    /**
+     * @param string $policyName
+     * @return \metastore\ErasurePolicyVersion
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function get_active_erasure_policy_version(?string $policyName): ?ErasurePolicyVersion;
+    /**
+     * @param int $versionId
+     * @return \metastore\ErasurePolicyStatement[]
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function get_erasure_policy_statements(?int $versionId): ?array;
+    /**
+     * @param int $statementId
+     * @return \metastore\ErasurePolicyRule[]
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function get_erasure_policy_rules(?int $statementId): ?array;
+    /**
+     * @param \metastore\ErasurePolicyBinding $binding
+     * @return \metastore\ErasurePolicyBinding
+     * @throws \metastore\AlreadyExistsException
+     * @throws \metastore\InvalidObjectException
+     * @throws \metastore\MetaException
+     */
+    public function add_erasure_policy_binding(?ErasurePolicyBinding $binding): ?ErasurePolicyBinding;
+    /**
+     * @param int $tblId
+     * @param string $columnName
+     * @return \metastore\ErasurePolicyBinding
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function get_erasure_policy_binding(?int $tblId, ?string $columnName): ?ErasurePolicyBinding;
+    /**
+     * @param int $bindingId
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function drop_erasure_policy_binding(?int $bindingId): void;
+    /**
+     * @param int $bindingId
+     * @param int $resolutionMode
+     * @param int $columnFormat
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function update_erasure_policy_binding_settings(?int $bindingId, ?int $resolutionMode, ?int $columnFormat): void;
+    /**
+     * @param int $bindingId
+     * @param int $policyId
+     * @param int $ordinal
+     * @throws \metastore\AlreadyExistsException
+     * @throws \metastore\InvalidObjectException
+     * @throws \metastore\MetaException
+     */
+    public function attach_policy_to_binding(?int $bindingId, ?int $policyId, ?int $ordinal): void;
+    /**
+     * @param int $bindingId
+     * @param int $policyId
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function detach_policy_from_binding(?int $bindingId, ?int $policyId): void;
+    /**
+     * @param int $bindingId
+     * @return \metastore\ErasurePolicyBindingMember[]
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function get_binding_members(?int $bindingId): ?array;
+    /**
+     * @param int $bindingId
+     * @param \metastore\ErasurePolicyBindingResolved[] $resolved
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function replace_binding_resolved_rules(?int $bindingId, ?array $resolved): void;
+    /**
+     * @param int $bindingId
+     * @return \metastore\ErasurePolicyBindingResolved[]
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function get_binding_resolved_rules(?int $bindingId): ?array;
+    /**
+     * @param \metastore\ErasurePolicyLifecycleEvent $evt
+     * @throws \metastore\MetaException
+     */
+    public function record_lifecycle_event(?ErasurePolicyLifecycleEvent $evt): void;
+    /**
+     * @param string $policyName
+     * @param int $fromTs
+     * @param int $untilTs
+     * @return \metastore\ErasurePolicyLifecycleEvent[]
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function get_lifecycle_events_for_policy(?string $policyName, ?int $fromTs, ?int $untilTs): ?array;
+    /**
+     * @param int $bindingId
+     * @param int $fromTs
+     * @param int $untilTs
+     * @return \metastore\ErasurePolicyLifecycleEvent[]
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function get_lifecycle_events_for_binding(?int $bindingId, ?int $fromTs, ?int $untilTs): ?array;
+    /**
+     * @param int $fromTs
+     * @param int $untilTs
+     * @return \metastore\ErasurePolicyLifecycleEvent[]
+     * @throws \metastore\MetaException
+     */
+    public function get_attach_rejected_events(?int $fromTs, ?int $untilTs): ?array;
+    /**
+     * @param \metastore\ErasureRunAudit $run
+     * @throws \metastore\MetaException
+     */
+    public function record_erasure_run(?ErasureRunAudit $run): void;
+    /**
+     * @param int $tblId
+     * @param int $fromTs
+     * @param int $untilTs
+     * @param string $byUser
+     * @param string $forIdentity
+     * @return \metastore\ErasureRunAudit[]
+     * @throws \metastore\MetaException
+     */
+    public function get_erasure_runs_for_table(?int $tblId, ?int $fromTs, ?int $untilTs, ?string $byUser, ?string $forIdentity): ?array;
+    /**
+     * @param int $tblId
+     * @param int $startedTs
+     * @param int $completedTs
+     * @param int $status
+     * @param int $matchesInspected
+     * @param int $matchesRedacted
+     * @param int $matchesFlagged
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function update_erasure_run_completion(?int $tblId, ?int $startedTs, ?int $completedTs, ?int $status, ?int $matchesInspected, ?int $matchesRedacted, ?int $matchesFlagged): void;
+    /**
+     * @param int $tblId
+     * @param int $runId
+     * @param string $principal
+     * @return \metastore\ErasureRunLock
+     * @throws \metastore\MetaException
+     */
+    public function acquire_erasure_run_lock(?int $tblId, ?int $runId, ?string $principal): ?ErasureRunLock;
+    /**
+     * @param int $tblId
+     * @return \metastore\ErasureRunLock
+     * @throws \metastore\MetaException
+     */
+    public function get_erasure_run_lock(?int $tblId): ?ErasureRunLock;
+    /**
+     * @param int $tblId
+     * @param int $runId
+     * @return bool
+     * @throws \metastore\MetaException
+     */
+    public function complete_erasure_run_lock(?int $tblId, ?int $runId): ?bool;
+    /**
+     * @param int $tblId
+     * @param string $releasedBy
+     * @param string $releaseReason
+     * @param bool $force
+     * @return \metastore\ErasureRunLock
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function manually_release_erasure_run_lock(?int $tblId, ?string $releasedBy, ?string $releaseReason, ?bool $force): ?ErasureRunLock;
+    /**
+     * @return \metastore\ErasureRunLock[]
+     * @throws \metastore\MetaException
+     */
+    public function list_erasure_run_locks(): ?array;
+    /**
+     * @param \metastore\PolicyPriv $priv
+     * @throws \metastore\AlreadyExistsException
+     * @throws \metastore\InvalidObjectException
+     * @throws \metastore\MetaException
+     */
+    public function grant_policy_priv(?PolicyPriv $priv): void;
+    /**
+     * @param int $policyPrivId
+     * @throws \metastore\NoSuchObjectException
+     * @throws \metastore\MetaException
+     */
+    public function revoke_policy_priv(?int $policyPrivId): void;
+    /**
+     * @param int $policyId
+     * @param string $principalName
+     * @return \metastore\PolicyPriv[]
+     * @throws \metastore\MetaException
+     */
+    public function list_policy_privs(?int $policyId, ?string $principalName): ?array;
 }

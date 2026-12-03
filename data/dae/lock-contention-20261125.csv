@@ -1,0 +1,22 @@
+test,rep,client,table,identities,wall_ms,files_rewritten,status,error
+alone,1,c1,arch_batch_main,1000,22889,,SUCCEEDED,
+alone,1,c1,arch_batch_lockb,1000,15901,,SUCCEEDED,
+same,1,first,arch_batch_main,1000,13938,,SUCCEEDED,
+same,1,second,arch_batch_main,1000,173,0,REFUSED,Error: Error while compiling statement: FAILED: SemanticException ERASE FROM TABLE arch_batch_main refused: a prior erasure run still holds the table lock; held by principal 'nous' since Wed Nov 25 17:57:57
+different,1,c1,arch_batch_main,1000,14134,,SUCCEEDED,
+different,1,c2,arch_batch_lockb,1000,15756,,SUCCEEDED,
+sequence_of_10,1,c1,arch_batch_main,1000,108348,,SUCCEEDED,
+alone,2,c1,arch_batch_main,1000,13617,,SUCCEEDED,
+alone,2,c1,arch_batch_lockb,1000,15100,,SUCCEEDED,
+same,2,first,arch_batch_main,1000,13416,,SUCCEEDED,
+same,2,second,arch_batch_main,1000,64,0,REFUSED,Error: Error while compiling statement: FAILED: SemanticException ERASE FROM TABLE arch_batch_main refused: a prior erasure run still holds the table lock; held by principal 'nous' since Wed Nov 25 18:00:47
+different,2,c1,arch_batch_main,1000,14353,,SUCCEEDED,
+different,2,c2,arch_batch_lockb,1000,16217,,SUCCEEDED,
+sequence_of_10,2,c1,arch_batch_main,1000,113422,,SUCCEEDED,
+alone,3,c1,arch_batch_main,1000,13627,,SUCCEEDED,
+alone,3,c1,arch_batch_lockb,1000,15624,,SUCCEEDED,
+same,3,first,arch_batch_main,1000,13704,,SUCCEEDED,
+same,3,second,arch_batch_main,1000,58,0,REFUSED,Error: Error while compiling statement: FAILED: SemanticException ERASE FROM TABLE arch_batch_main refused: a prior erasure run still holds the table lock; held by principal 'nous' since Wed Nov 25 18:03:43
+different,3,c1,arch_batch_main,1000,14724,,SUCCEEDED,
+different,3,c2,arch_batch_lockb,1000,15980,,SUCCEEDED,
+sequence_of_10,3,c1,arch_batch_main,1000,108479,,SUCCEEDED,

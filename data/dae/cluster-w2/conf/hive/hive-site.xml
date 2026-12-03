@@ -1,0 +1,82 @@
+<?xml version="1.0"?>
+<configuration>
+  <!-- Metastore (Postgres in the `postgres` container). -->
+  <property><name>javax.jdo.option.ConnectionURL</name>
+           <value>jdbc:postgresql://postgres:5432/hive4</value></property>
+  <property><name>javax.jdo.option.ConnectionDriverName</name>
+           <value>org.postgresql.Driver</value></property>
+  <property><name>javax.jdo.option.ConnectionUserName</name><value>hive4</value></property>
+  <property><name>javax.jdo.option.ConnectionPassword</name><value>hive4</value></property>
+  <property><name>hive.metastore.schema.verification</name><value>false</value></property>
+  <!-- DAE: erasure DDL in hive-schema-4.3.0 now matches the merged package.jdo
+       (BINDING_MEMBER_ID surrogate PK, RELEASE_REASON, etc.), so autoCreate is
+       not required for a fresh metastore. -->
+  <property><name>datanucleus.schema.autoCreateAll</name><value>false</value></property>
+  <property><name>datanucleus.autoCreateSchema</name><value>false</value></property>
+  <!-- DAE: disable the per-policy privilege gate for the benchmark (matches docker/local;
+       benchmark runs as a single principal and is not an authorization test). -->
+  <property><name>anon.policy.enforce.privileges</name><value>false</value></property>
+  <!-- DAE: close the erasure-run audit row and release the per-table run-lock on clean
+       ERASE completion (and record FAILED on failure). Without this the lock from the
+       first ERASE is never freed and a second ERASE on the same table is refused. -->
+  <property><name>hive.exec.post.hooks</name><value>org.apache.hadoop.hive.ql.anon.hooks.ErasureRunCompletionHook</value></property>
+  <property><name>hive.exec.failure.hooks</name><value>org.apache.hadoop.hive.ql.anon.hooks.ErasureRunCompletionHook</value></property>
+  <!-- ACID compaction: run the compactor worker inside HS2 (embedded metastore) so
+       ALTER TABLE ... COMPACT 'major' actually executes (rewrites base, reclaims deltas)
+       instead of sitting 'initiated'. Long initiator interval so auto-compaction does
+       not interfere with the benchmark's explicit, timed compaction. -->
+  <property><name>hive.compactor.initiator.on</name><value>true</value></property>
+  <property><name>hive.compactor.worker.threads</name><value>2</value></property>
+  <property><name>hive.metastore.runworker.in</name><value>hs2</value></property>
+  <property><name>hive.compactor.check.interval</name><value>3600</value></property>
+
+  <!-- Warehouse + scratch on HDFS. -->
+  <property><name>hive.metastore.warehouse.dir</name>
+           <value>hdfs://namenode:9000/user/hive/warehouse</value></property>
+  <property><name>hive.exec.scratchdir</name>
+           <value>hdfs://namenode:9000/tmp/hive</value></property>
+  <property><name>hive.jar.directory</name>
+           <value>hdfs://namenode:9000/user/hive/.hive-jars</value></property>
+  <property><name>hive.exec.local.scratchdir</name><value>/tmp/hive-local</value></property>
+
+  <!-- Tez via YARN. -->
+  <property><name>hive.execution.engine</name><value>tez</value></property>
+  <property><name>tez.local.mode</name><value>false</value></property>
+  <property><name>tez.ignore.lib.uris</name><value>false</value></property>
+  <property><name>tez.lib.uris</name>
+           <value>hdfs://namenode:9000/apps/tez/tez.tar.gz</value></property>
+  <property><name>hive.tez.container.size</name><value>4096</value></property>
+  <property><name>tez.am.resource.memory.mb</name><value>4096</value></property>
+  <property><name>tez.task.resource.memory.mb</name><value>4096</value></property>
+  <property><name>tez.am.launch.cmd-opts</name>
+   <value>-Xmx3276m -XX:+UseG1GC --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.io=ALL-UNNAMED --add-opens java.base/java.nio=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.util.concurrent=ALL-UNNAMED --add-opens java.base/sun.nio.ch=ALL-UNNAMED</value></property>
+  <property><name>tez.task.launch.cmd-opts</name>
+   <value>-Xmx3276m -XX:+UseG1GC --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.io=ALL-UNNAMED --add-opens java.base/java.nio=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.util.concurrent=ALL-UNNAMED --add-opens java.base/sun.nio.ch=ALL-UNNAMED</value></property>
+
+  <!-- HS2 listener (10000 / 10002 are published in the compose file). -->
+  <property><name>hive.server2.thrift.port</name><value>10000</value></property>
+  <property><name>hive.server2.webui.port</name><value>10002</value></property>
+
+  <!-- DAE authorizer + concurrency knobs the local-mode deployment uses. -->
+  <property><name>hive.support.concurrency</name><value>false</value></property>
+
+  <!-- Crunch jars are required by the Anonymizer vertex (ORC writer
+       path) but not bundled in tez.tar.gz; ship them as auxiliary
+       resources so every Tez task container can resolve them. -->
+  <property><name>hive.aux.jars.path</name>
+   <value>file:///opt/hive/lib/crunch-core-1.0.0.jar,file:///opt/hive/lib/crunch-hive-1.0.0.jar</value></property>
+  <!-- Delete each DAG's shuffle files when it completes; by default Tez keeps them until the session ends, which accumulated 1.7 TB over five Iceberg updates at 10^9 rows. -->
+  <property><name>tez.am.dag.cleanup.on.completion</name><value>true</value></property>
+  <!-- Compress shuffle data: one Iceberg update at 10^9 rows wrote about 520 GB of it uncompressed. -->
+  <property><name>hive.exec.compress.intermediate</name><value>true</value></property>
+  <property><name>hive.intermediate.compression.codec</name><value>org.apache.hadoop.io.compress.SnappyCodec</value></property>
+  <property><name>tez.runtime.compress</name><value>true</value></property>
+  <property><name>tez.runtime.compress.codec</name><value>org.apache.hadoop.io.compress.SnappyCodec</value></property>
+  <!-- On-demand index reads. A lookup that loads each index file whole took 128 s per ERASE
+       at 10^9 rows with 3.5 GB shard files, and 15 s reading only the pages it needs. -->
+  <property><name>btree.paged.read</name><value>true</value></property>
+  <property><name>directory.paged.read</name><value>true</value></property>
+  <!-- Task log level. At INFO the LIMIT operator of the generation INSERT writes one log
+       line per row, 0.86 GB per archive file, which filled 325 GB of the log drives at 10^9 rows. -->
+  <property><name>hive.tez.log.level</name><value>WARN</value></property>
+</configuration>

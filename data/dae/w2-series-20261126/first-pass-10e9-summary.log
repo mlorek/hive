@@ -1,0 +1,8 @@
+2026-11-26T17:35:32    index build: 699 s
+2026-11-26T17:35:48    arch rows: 1000000000  files: 200
+2026-11-26T17:35:48 -- building managed ACID transactional copy from the external archive ...
+2026-11-26T19:49:31 ============ RESULTS (PROTOBUF, indexed, ROWS=1000000000, FILES=200, NSUBJ=10, REPS=5) ============
+2026-11-26T19:49:31   ERASE (index prune)    36914 (36670..44124)    yes   in-place swap, du=44312648838  pii_left=0
+2026-11-26T19:49:31   ACID update (mor)      93066 (92462..117720)     no   45295248106 -> 45295292712   pii_left=0
+2026-11-26T19:49:31   ACID +major compact    216382                   no   45295292712 -> 89614047097   compaction=123316ms (ready for cleaning)
+2026-11-26T19:49:31   (ERASE prunes via the §5 index; Iceberg + ACID full-scan via proto_uid. 'ACID update (mor)' = the fast merge-on-read mark (PII still in base); 'ACID +major compact' = 

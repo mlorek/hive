@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<configuration>
+  <!-- cpu-page variant: small block size so a modest index spans many HDFS
+       blocks, making the "page read vs whole-block read" distinction
+       observable. replication=1 keeps the bench to a single DataNode so the
+       client-observed bytes-read maps to exactly one replica. -->
+  <property><name>dfs.replication</name><value>1</value></property>
+  <property><name>dfs.blocksize</name><value>16777216</value></property>           <!-- 16 MB blocks -->
+  <property><name>dfs.namenode.name.dir</name><value>file:///var/hadoop/nn</value></property>
+  <property><name>dfs.datanode.data.dir</name><value>file:///var/hadoop/dn</value></property>
+  <property><name>dfs.permissions.enabled</name><value>false</value></property>
+  <!-- All DNs publish their hostnames so cross-container resolution works. -->
+  <property><name>dfs.client.use.datanode.hostname</name><value>true</value></property>
+  <property><name>dfs.datanode.use.datanode.hostname</name><value>true</value></property>
+  <!-- Make client-observed transfer crisp: no client read-ahead, no
+       short-circuit (all reads cross the DataNode socket and are counted by
+       FileSystem.Statistics / ReadStatistics as remote bytes). -->
+  <property><name>dfs.client.cache.readahead</name><value>0</value></property>
+  <property><name>dfs.client.read.shortcircuit</name><value>false</value></property>
+</configuration>

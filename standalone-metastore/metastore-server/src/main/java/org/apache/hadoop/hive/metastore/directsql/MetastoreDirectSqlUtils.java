@@ -624,7 +624,7 @@ public class MetastoreDirectSqlUtils {
     }
   }
 
-  static Long getModelIdentity(PersistenceManager pm, Class<?> modelClass)
+  public static Long getModelIdentity(PersistenceManager pm, Class<?> modelClass)
       throws MetaException {
     ExecutionContext ec;
     if (pm instanceof JDOPersistenceManager jp) {
